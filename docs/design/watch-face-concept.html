@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Watch face design concept — analog &amp; digital</title>
+<style>
+  :root {
+    --dial: #0b0c0e;
+    --dial-warm: #16130e;
+    --bezel: #3a3c40;
+    --bezel-hi: #6c7075;
+    --gold: #cea456;
+    --gold-dim: #8a7345;
+    --paper: #eee9df;
+    --paper-dim: #b7b1a4;
+    --rule: #302c24;
+    --range-good: #45c96c;
+    --range-high: #f0a83b;
+    --range-low: #ef5b52;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--dial-warm);
+    color: var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 48px 24px 100px; }
+  h1, h2, h3 { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-weight: 400; text-wrap: balance; color: var(--paper); }
+  .eyebrow { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+  h1 { font-size: 32px; margin: 8px 0 10px; }
+  p.sub { color: var(--paper-dim); font-size: 15.5px; max-width: 64ch; }
+  .rule { height: 1px; background: var(--rule); margin: 40px 0; border: none; }
+  a { color: var(--gold); }
+  code { font-family: ui-monospace, monospace; background: #1e1a13; padding: 1px 6px; border-radius: 2px; font-size: 0.9em; color: #e4c988; }
+
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 20px; margin: 24px 0 8px; }
+  .principle { background: #141410; border: 1px solid var(--rule); border-left: 3px solid var(--gold); padding: 16px 18px; }
+  .principle h3 { font-size: 15px; margin: 0 0 6px; }
+  .principle p { font-size: 13.5px; color: var(--paper-dim); margin: 0; }
+
+  .stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 56px;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 36px 0;
+  }
+  .face-block { text-align: center; }
+  .face-block .caption { font-size: 13px; color: var(--paper-dim); max-width: 260px; margin: 14px auto 0; }
+  .face-name { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+
+  /* ===== Analog face ===== */
+  .watch {
+    width: 280px; height: 280px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 32% 28%, #232019 0%, var(--dial) 55%, #050505 100%);
+    position: relative;
+    box-shadow: 0 0 0 10px #24211b, 0 0 0 13px var(--bezel-hi), 0 18px 40px rgba(0,0,0,0.6);
+  }
+  .watch::before {
+    content: "";
+    position: absolute; inset: 14px;
+    border-radius: 50%;
+    background-image: repeating-conic-gradient(var(--gold-dim) 0deg 1.2deg, transparent 1.2deg 6deg);
+    -webkit-mask: radial-gradient(circle, transparent 92px, black 93px, black 100px, transparent 101px);
+            mask: radial-gradient(circle, transparent 92px, black 93px, black 100px, transparent 101px);
+    opacity: 0.9;
+  }
+  .hand {
+    position: absolute; left: 50%; bottom: 50%;
+    transform-origin: bottom center;
+    background: var(--paper);
+    border-radius: 3px;
+  }
+  .hand.hour { width: 5px; height: 68px; margin-left: -2.5px; transform: rotate(38deg); background: var(--gold); }
+  .hand.min  { width: 3.5px; height: 96px; margin-left: -1.75px; transform: rotate(142deg); }
+  .pivot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--gold); z-index: 5; }
+
+  .subdial { position: absolute; border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 1.5px var(--gold-dim), inset 0 2px 6px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .subdial .label { font-family: ui-monospace, monospace; font-size: 6.5px; letter-spacing: 0.08em; color: var(--paper-dim); text-transform: uppercase; margin-bottom: 2px; }
+
+  .subdial.graph { width: 76px; height: 76px; top: 46px; left: 44px; }
+  .subdial.trend { width: 60px; height: 60px; top: 54px; right: 44px; }
+  .subdial.bg    { width: 100px; height: 100px; bottom: 40px; left: 50%; transform: translateX(-50%); }
+
+  .bg-value { font-family: -apple-system, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 30px; line-height: 1; color: var(--range-good); }
+  .bg-unit  { font-size: 8.5px; color: var(--paper-dim); margin-top: 1px; }
+  .bg-arrow { font-size: 13px; color: var(--range-good); margin-left: 3px; }
+
+  .date-window {
+    position: absolute; top: 50%; right: 18px; transform: translateY(-50%);
+    width: 26px; height: 20px; background: #dcd6c8; color: #14120d;
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700;
+    border-radius: 2px; box-shadow: inset 0 0 0 1px #4b4536;
+  }
+
+  .tick12 { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); font-family: ui-monospace, monospace; font-size: 9px; color: var(--gold-dim); letter-spacing: 0.05em; }
+
+  svg.spark { width: 58px; height: 26px; }
+  svg.spark polyline { fill: none; stroke: var(--range-good); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.spark polygon { fill: var(--range-good); opacity: 0.12; }
+
+  /* ===== Digital face ===== */
+  .watch.digital {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 0 22px;
+  }
+  .watch.digital::before { content: none; }
+  .d-time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 40px; letter-spacing: 0.01em; color: var(--paper); }
+  .d-bg-row { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+  .d-bg-value { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 46px; color: var(--range-good); line-height: 1; }
+  .d-bg-unit { font-size: 11px; color: var(--paper-dim); }
+  .d-bg-arrow { font-size: 20px; color: var(--range-good); }
+  .d-graph { margin-top: 8px; }
+  .d-graph svg { width: 190px; height: 34px; }
+  .d-chips { display: flex; gap: 16px; margin-top: 12px; }
+  .d-chip { display: flex; align-items: center; gap: 5px; font-family: ui-monospace, monospace; font-size: 11px; color: var(--paper-dim); }
+  .d-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-dim); }
+
+  /* ===== Ambient variants ===== */
+  .ambient-row { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; margin: 30px 0 10px; }
+  .amb { width: 200px; height: 200px; border-radius: 50%; border: 1px solid #333; background: #000; position: relative; display:flex; align-items:center; justify-content:center; flex-direction: column; }
+  .amb.square { border-radius: 18px; width: 220px; height: 200px; }
+  .amb-time { font-size: 26px; color: #cfcac0; font-variant-numeric: tabular-nums; font-weight: 300; }
+  .amb-bg { display:flex; align-items:baseline; gap:5px; margin-top: 8px; }
+  .amb-bg-value { font-size: 30px; font-weight: 400; color: #cfcac0; font-variant-numeric: tabular-nums; }
+  .amb-bg-arrow { font-size: 15px; color: #cfcac0; }
+  .amb-caption { text-align: center; font-size: 12.5px; color: var(--paper-dim); margin-top: 12px; max-width: 220px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 18px 0; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--paper-dim); font-weight: 500; }
+  .swatch { display:inline-block; width:10px; height:10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+  .callout { border: 1px solid var(--rule); border-left: 3px solid var(--gold); background: #141410; padding: 16px 20px; margin: 20px 0; font-size: 14.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<span class="eyebrow">Design concept · analog + digital · Wear OS</span>
+<h1>A watch face that happens to show glucose</h1>
+<p class="sub">The design goal isn't "a CGM display with a clock on it" — it's a genuinely good-looking chronograph-style watch a young wearer is glad to have on at school, which also happens to carry a glucose reading exactly where they'd naturally glance for the time. Two faces, one shared visual language: an analog dial built around the Seiko reference photo's actual sub-dial layout, and a digital companion face for when the number needs to be bigger.</p>
+
+<div class="principles">
+  <div class="principle"><h3>Looks like a watch first</h3><p>No stethoscope iconography, no medical-app chrome. If a friend glances at it, it reads as "cool chronograph," not "diabetes device."</p></div>
+  <div class="principle"><h3>Color means one thing, always</h3><p>Green/amber/red map exactly to in-range/high/low — the same convention the source CGM app already uses. This is not a place to get creative; a miscue here is a real-world risk, not a style choice.</p></div>
+  <div class="principle"><h3>Calm, not alarming</h3><p>This face is explicitly not the safety alert path (the pump/app still owns that job — see the plan's §7). So it can afford to just sit there quietly colored, no flashing, no forced attention.</p></div>
+  <div class="principle"><h3>Grows with the wearer</h3><p>Nothing about the design is age-8 cartoonish or age-40 corporate — it's a real watch face that still works a decade from now.</p></div>
+</div>
+
+<hr class="rule">
+
+<h2>Analog face</h2>
+<p class="sub">Mapped directly onto the reference chronograph's own sub-dial positions, rather than bolting complications onto a generic dial: the three real elapsed-time counters on a chronograph like the reference photo become three glucose readouts, and the date window stays a literal date — so the watch still reads as "just a nice watch" at a glance.</p>
+
+<div class="stage">
+  <div class="face-block">
+    <div class="face-name">Interactive</div>
+    <div class="watch">
+      <div class="tick12">12</div>
+      <div class="hand hour"></div>
+      <div class="hand min"></div>
+      <div class="pivot"></div>
+      <div class="subdial graph">
+        <div class="label">3HR</div>
+        <svg class="spark" viewBox="0 0 58 26">
+          <polygon points="0,26 0,16 8,14 16,17 24,11 32,9 40,13 48,8 58,10 58,26"></polygon>
+          <polyline points="0,16 8,14 16,17 24,11 32,9 40,13 48,8 58,10"></polyline>
+        </svg>
+      </div>
+      <div class="subdial trend">
+        <div class="label">TREND</div>
+        <div style="font-size:22px; color: var(--range-good);">&#8599;</div>
+      </div>
+      <div class="subdial bg">
+        <div class="label">GLUCOSE</div>
+        <div style="display:flex; align-items:baseline;">
+          <span class="bg-value">112</span>
+          <span class="bg-arrow">&#8599;</span>
+        </div>
+        <div class="bg-unit">mg/dL &middot; 2 min</div>
+      </div>
+      <div class="date-window">31</div>
+    </div>
+    <p class="caption">10 o'clock sub-dial: 3-hour trend graph, where a chronograph's 60-min totalizer normally sits. 2 o'clock: trend direction, large and simple. 6 o'clock — the biggest sub-dial, closest to a natural glance angle — carries the hero reading: current value, unit, and minutes-old.</p>
+  </div>
+
+  <div class="face-block">
+    <div class="face-name">Ambient (always-on)</div>
+    <div class="amb">
+      <div class="amb-time">10:47</div>
+      <div class="amb-bg">
+        <span class="amb-bg-value">112</span>
+        <span class="amb-bg-arrow">&#8599;</span>
+      </div>
+    </div>
+    <p class="caption">Ambient mode drops everything except time and the hero reading — outlines only, mostly unlit, per Wear OS's ≤15%-lit-pixel and burn-in rules (plan §6). No graph redraw here; that's an interactive-mode feature.</p>
+  </div>
+</div>
+
+<hr class="rule">
+
+<h2>Digital face</h2>
+<p class="sub">For when the number should just be big. Same type voice, same color rules, same graph — laid out top-to-bottom by how often you'd actually want to check it: time, then glucose, then its recent shape, then everything else.</p>
+
+<div class="stage">
+  <div class="face-block">
+    <div class="face-name">Interactive</div>
+    <div class="watch digital">
+      <div class="d-time">10:47</div>
+      <div class="d-bg-row">
+        <span class="d-bg-value">112</span>
+        <span class="d-bg-arrow" style="color: var(--range-good);">&#8599;</span>
+        <span class="d-bg-unit">mg/dL</span>
+      </div>
+      <div class="d-graph">
+        <svg viewBox="0 0 190 34">
+          <polyline points="0,20 20,17 40,22 60,14 80,11 100,16 120,10 140,13 160,8 190,11" fill="none" stroke="var(--range-good)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        </svg>
+      </div>
+      <div class="d-chips">
+        <div class="d-chip"><span class="dot"></span>MON 31</div>
+        <div class="d-chip"><span class="dot"></span>82%</div>
+        <div class="d-chip"><span class="dot"></span>5,214</div>
+      </div>
+    </div>
+    <p class="caption">Glucose sits directly under the time, at nearly the same visual weight — it's the second most important thing on this face, not a footnote complication.</p>
+  </div>
+
+  <div class="face-block">
+    <div class="face-name">Ambient (always-on)</div>
+    <div class="amb square">
+      <div class="amb-time">10:47</div>
+      <div class="amb-bg">
+        <span class="amb-bg-value">112</span>
+        <span class="amb-bg-arrow">&#8599;</span>
+      </div>
+    </div>
+    <p class="caption">Same reduction as the analog ambient state — the graph and chips disappear, leaving only what's still true a minute from now.</p>
+  </div>
+</div>
+
+<hr class="rule">
+
+<h2>Color language — not a design choice, a safety one</h2>
+<p class="sub">These map to whatever convention the source CGM app already uses. If that app's palette differs from the below, match <em>that</em>, not this table — the point is zero ambiguity between what the watch shows and what's already being read elsewhere.</p>
+<table>
+  <thead><tr><th>State</th><th>Color</th><th>Rule</th></tr></thead>
+  <tbody>
+    <tr><td>In range</td><td><span class="swatch" style="background:var(--range-good)"></span>Green</td><td>Default state — also the color the dial's own accents lean toward, so "normal" visually recedes</td></tr>
+    <tr><td>High</td><td><span class="swatch" style="background:var(--range-high)"></span>Amber</td><td>Needs attention, not urgent — steady color fill, no flashing</td></tr>
+    <tr><td>Low</td><td><span class="swatch" style="background:var(--range-low)"></span>Red</td><td>The one state worth a stronger visual pull — still no animation; the pump/app owns actual alerting</td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>On G-Watch Wear as a reference:</strong> the general shape here (graph + trend + hero number, all legible on one dial) is exactly what that project proved feasible on this screen size — credit where due. But it's unmaintained, so this design is specified fresh rather than inherited, and can target whichever Wear OS architecture <a href="../plans/2026-07-06-feasibility-plan.md">the plan's §4</a> resolves to once the actual watch's OS version is confirmed.
+</div>
+
+</div>
+</body>
+</html>

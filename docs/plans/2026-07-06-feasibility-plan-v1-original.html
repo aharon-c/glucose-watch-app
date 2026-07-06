@@ -1,0 +1,435 @@
+<title>Glucose Watch Face — Research & Build Plan</title>
+<style>
+  :root {
+    --paper: #eef0f2;
+    --paper-raised: #ffffff;
+    --ink: #14171a;
+    --ink-soft: #454b52;
+    --ink-faint: #6b7178;
+    --rule: #d7dbdf;
+    --gold: #93731f;
+    --gold-soft: #ede4ce;
+    --good: #1f7a45;
+    --good-soft: #e3f2e8;
+    --warn: #a8590a;
+    --warn-soft: #fbe9d8;
+    --bad: #ab2a1c;
+    --bad-soft: #fae2df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0e1013;
+      --paper-raised: #171a1e;
+      --ink: #ece9e1;
+      --ink-soft: #b3b7bd;
+      --ink-faint: #7d838a;
+      --rule: #2a2e33;
+      --gold: #d8b466;
+      --gold-soft: #2c2515;
+      --good: #55c78a;
+      --good-soft: #123321;
+      --warn: #e6a446;
+      --warn-soft: #3a2712;
+      --bad: #e8695a;
+      --bad-soft: #3a1a16;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0e1013; --paper-raised: #171a1e; --ink: #ece9e1; --ink-soft: #b3b7bd; --ink-faint: #7d838a;
+    --rule: #2a2e33; --gold: #d8b466; --gold-soft: #2c2515;
+    --good: #55c78a; --good-soft: #123321; --warn: #e6a446; --warn-soft: #3a2712; --bad: #e8695a; --bad-soft: #3a1a16;
+  }
+  :root[data-theme="light"] {
+    --paper: #eef0f2; --paper-raised: #ffffff; --ink: #14171a; --ink-soft: #454b52; --ink-faint: #6b7178;
+    --rule: #d7dbdf; --gold: #93731f; --gold-soft: #ede4ce;
+    --good: #1f7a45; --good-soft: #e3f2e8; --warn: #a8590a; --warn-soft: #fbe9d8; --bad: #ab2a1c; --bad-soft: #fae2df;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+    margin: 0;
+    padding: 0 20px 96px;
+  }
+  .wrap { max-width: 740px; margin: 0 auto; }
+  h1, h2, h3 {
+    font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    font-weight: 400;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+  .eyebrow {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Roboto Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .ticks {
+    height: 10px;
+    margin: 14px 0 34px;
+    background-image: repeating-linear-gradient(90deg, var(--rule) 0 1.5px, transparent 1.5px 14px);
+    background-position: left center;
+  }
+  header { padding-top: 44px; }
+  header h1 { font-size: 34px; margin: 6px 0 8px; }
+  header p.sub { color: var(--ink-soft); font-size: 16.5px; max-width: 60ch; margin: 0; }
+
+  .verdict {
+    background: var(--paper-raised);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--gold);
+    padding: 22px 24px;
+    margin: 28px 0 40px;
+  }
+  .verdict .eyebrow { display:block; margin-bottom: 10px; }
+  .verdict-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 18px 28px;
+    margin-top: 16px;
+  }
+  .verdict-grid dt {
+    font-family: ui-monospace, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 4px;
+  }
+  .verdict-grid dd { margin: 0; font-size: 15px; }
+
+  section { margin-top: 56px; }
+  section > h2 {
+    font-size: 23px;
+    margin: 4px 0 2px;
+  }
+  section > .eyebrow { display: block; }
+  p { color: var(--ink); }
+  .lede { color: var(--ink-soft); font-size: 15.5px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin: 18px 0;
+  }
+  .tbl-scroll { overflow-x: auto; }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  th {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 500;
+    border-bottom: 1px solid var(--ink-faint);
+  }
+  td.num, td.mono { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 13px; }
+
+  .pill {
+    display: inline-block;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    padding: 2px 8px;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+  .pill.good { background: var(--good-soft); color: var(--good); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad  { background: var(--bad-soft);  color: var(--bad); }
+
+  .callout {
+    border: 1px solid var(--rule);
+    background: var(--paper-raised);
+    padding: 16px 20px;
+    margin: 20px 0;
+    font-size: 14.5px;
+  }
+  .callout.risk { border-left: 3px solid var(--bad); }
+  .callout.note { border-left: 3px solid var(--ink-faint); }
+
+  ul.plain { padding-left: 1.1em; }
+  ul.plain li { margin: 6px 0; }
+
+  .phase {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    gap: 4px 18px;
+    margin: 22px 0;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .phase:last-child { border-bottom: none; }
+  .phase .n {
+    font-family: Georgia, serif;
+    font-size: 26px;
+    color: var(--gold);
+    line-height: 1.1;
+  }
+  .phase h3 { font-size: 16.5px; margin: 2px 0 6px; }
+  .phase p { margin: 0 0 6px; font-size: 14.5px; color: var(--ink-soft); }
+
+  .src-list { font-size: 13px; color: var(--ink-soft); }
+  .src-list li { margin: 8px 0; }
+  .src-list a { color: var(--ink-soft); }
+  a { color: var(--gold); }
+
+  code { font-family: ui-monospace, monospace; background: var(--gold-soft); padding: 1px 5px; border-radius: 2px; font-size: 0.92em; }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .verdict, section { animation: none; }
+  }
+</style>
+
+<div class="wrap">
+
+<div class="callout risk" style="margin-top: 40px;">
+  <strong>Archived v1 — superseded.</strong> This is the original research snapshot, kept for the record. Two things in it were corrected after review: the Wear OS 3 architecture call (the target watch may actually run Wear OS 6 — see the living plan for why that flips the recommendation) and the "fork G-Watch Wear" advice (reframed as reference-only; that project is unmaintained). Read <code>docs/plans/2026-07-06-feasibility-plan.md</code> for the current version, and <code>docs/process/decision-log.md</code> for what changed and why.
+</div>
+
+<header>
+  <span class="eyebrow">Research brief · Wear OS · Galaxy Watch 4</span>
+  <h1>Putting glucose on the wrist</h1>
+  <p class="sub">A feasibility read and build plan for an analog, Seiko-styled watch face on the Samsung Galaxy Watch 4 that surfaces CGM data — grounded in what the reference APK actually is, what Wear OS 3 will and won't let you build, and what the community has already shipped.</p>
+</header>
+<div class="ticks"></div>
+
+<div class="verdict">
+  <span class="eyebrow">Bottom line</span>
+  <p style="margin:0; font-size: 15.5px;">Feasible, but it's an integration project, not a from-scratch build. The right move is to sit on top of the existing DIY-CGM ecosystem (Nightscout / xDrip+ / GlucoDataHandler) for data, and to fork the one project that already targets this exact hardware with an analog face — rather than pairing directly with the Medtronic app or writing a Watch Face Format face Galaxy Watch 4 can't run.</p>
+  <dl class="verdict-grid">
+    <div><dt>Data source</dt><dd>GlucoDataHandler or Nightscout/xDrip+ — <em>not</em> Medtronic's app directly</dd></div>
+    <div><dt>Face architecture</dt><dd>Classic Kotlin <code>WatchFaceService</code> (Canvas) — WFF needs Wear OS 4+</dd></div>
+    <div><dt>Closest prior art</dt><dd><a href="https://github.com/trupici/G-Watch-Wear">G-Watch Wear</a> — built for Galaxy Watch 4, analog + BG graph, Apache-2.0</dd></div>
+    <div><dt>Risk flag</dt><dd>Medical-device framing + Medtronic ToS if using CareLink scraping</dd></div>
+  </dl>
+</div>
+
+<section id="what-it-is">
+  <span class="eyebrow">01 — Ground truth</span>
+  <h2>What <code>app-example</code> actually is</h2>
+  <p class="lede">Before scoping the plan, the APK was inspected directly (manifest and bytecode strings) rather than assumed.</p>
+  <p>It's not a placeholder — it's the real <strong>Medtronic MiniMed Mobile</strong> app: package <code>com.medtronic.minimed</code> / <code>com.medtronic.diabetes.oemnfcconnectivity</code>, built around NFC sensor pairing, BLE communication with a Guardian/Enlite sensor, and CareLink integration. That's proprietary, closed-protocol medical device software.</p>
+  <div class="callout risk">
+    <strong>Scope decision:</strong> reverse-engineering Medtronic's sensor BLE/NFC pairing protocol is out of scope for this plan — both as a likely ToS/DMCA anti-circumvention exposure on a regulated medical device, and as a patient-safety risk from an unvalidated reimplementation. Every path below reaches glucose data <em>without</em> touching that protocol.
+  </div>
+</section>
+
+<section id="data-sourcing">
+  <span class="eyebrow">02 — Data sourcing</span>
+  <h2>Getting glucose data off a Medtronic sensor legitimately</h2>
+  <p class="lede">None of the below is a live, official, real-time API — that doesn't exist for Medtronic CGM data. Every practical path is either batch/USB or community-maintained and explicitly unofficial.</p>
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>Path</th><th>What it actually gives you</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Tidepool</strong></td>
+        <td>Medtronic CGM data only arrives bundled inside a pump upload (630G/640G/670G etc.), via the desktop <strong>Tidepool Uploader</strong> — a USB/on-demand tool, not a live feed or cloud API.</td>
+        <td><span class="pill good">official, but batch</span></td>
+      </tr>
+      <tr>
+        <td><strong>xDrip+ / Nightscout "CareLink Follower"</strong></td>
+        <td>Logs into the CareLink Connect web portal on the user's behalf and scrapes glucose, treatment, and pump status data — same technique as Nightscout's older MMConnect module. Supports Guardian Connect explicitly.</td>
+        <td><span class="pill warn">unofficial, fragile</span></td>
+      </tr>
+      <tr>
+        <td><strong>xDrip+ "Companion App" mode</strong></td>
+        <td>Reads notifications posted by the official CareLink/Guardian app on the phone, rather than polling the cloud.</td>
+        <td><span class="pill warn">unofficial</span></td>
+      </tr>
+      <tr>
+        <td><strong>GlucoDataHandler</strong> (recommended aggregator)</td>
+        <td>MIT-licensed, actively maintained (v2.3.1, 2,000+ commits). Aggregates Nightscout, Dexcom Share, LibreLinkUp, xDrip+, AndroidAPS, Juggluco as followers, and can write into Health Connect. No direct Medtronic CareLink integration, but sits cleanly downstream of any of the above.</td>
+        <td><span class="pill good">active, well-scoped</span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The CareLink-scraping projects (<a href="https://github.com/benceszasz/xDripCareLinkFollower">xDripCareLinkFollower</a>) are candid about their own footing: their README states the implementation is reverse-engineered against CareLink's web app, "not FDA approved," and "may violate [Medtronic's] Terms of Service." Medtronic has previously blocked this kind of automated access outright, breaking the Nightscout MMConnect module for Guardian Connect users.</p>
+  <div class="callout note">
+    <strong>Practical recommendation:</strong> if a CareLink Follower bridge is acceptable to you personally (aware of the ToS exposure), route its output into <strong>Nightscout</strong> or <strong>GlucoDataHandler</strong> as the single upstream source. Build the watch app against that layer, not against CareLink directly — it isolates the fragile part behind an interface the rest of the project doesn't need to know about.
+  </div>
+</section>
+
+<section id="architecture">
+  <span class="eyebrow">03 — Platform architecture</span>
+  <h2>Wear OS on a Wear OS 3 watch</h2>
+  <p class="lede">Galaxy Watch 4 shipped on Wear OS 3 (API 30). That one fact rules out Google's current recommended path.</p>
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>Approach</th><th>Runs on Galaxy Watch 4?</th><th>Fit for a custom analog + live graph face</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Watch Face Format (WFF)</strong> — Google/Samsung's declarative XML format, now the default recommendation</td>
+        <td class="mono"><span class="pill bad">No</span> needs Wear OS 4 (API 33)+</td>
+        <td>N/A on this device as shipped</td>
+      </tr>
+      <tr>
+        <td><strong>Classic <code>WatchFaceService</code></strong> (Kotlin, Canvas rendering)</td>
+        <td class="mono"><span class="pill good">Yes</span></td>
+        <td>Deprecated for <em>new</em> Google tooling investment, but still fully functional — this is the only way to hand-draw a custom analog dial + live BG graph on Wear OS 3</td>
+      </tr>
+      <tr>
+        <td><strong>Complication APIs</strong></td>
+        <td class="mono"><span class="pill good">Yes</span></td>
+        <td>Explicitly carved out as <em>not</em> deprecated even as the rest of the watchface libraries are — this is how you expose glucose to <em>other</em> faces, or to your own</td>
+      </tr>
+      <tr>
+        <td><strong>Wearable Data Layer</strong> (<code>DataClient</code>/<code>MessageClient</code>)</td>
+        <td class="mono"><span class="pill good">Yes</span></td>
+        <td>Phone → watch relay for whatever the companion app fetches; syncs over direct Bluetooth, falls back to Google's cloud relay when BT is down</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Practically: build the dial itself as a classic Canvas <code>WatchFaceService</code> (or fork one that already exists — see next section), and separately register a <code>ComplicationDataSource</code> exposing the current BG value/trend so it's also available to other faces, matching the pattern Medtronic's own Apple Watch app uses for its plain-numeral complications.</p>
+</section>
+
+<section id="prior-art">
+  <span class="eyebrow">04 — Prior art</span>
+  <h2>What the community already built</h2>
+  <p class="lede">The <code>g-watch-reference</code> screenshots are almost certainly <strong>G-Watch Wear</strong> — and it's a strong starting point, not just a reference image.</p>
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>Project</th><th>Targets this hardware</th><th>Analog + BG graph</th><th>Data sources</th><th>Maintenance</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong><a href="https://github.com/trupici/G-Watch-Wear">G-Watch Wear</a></strong></td>
+        <td class="mono"><span class="pill good">Galaxy Watch 4 explicitly</span></td>
+        <td class="mono"><span class="pill good">Yes — dedicated Analog face</span></td>
+        <td>xDrip+, Diabox, AndroidAPS, Glimp, BYOD, Juggluco, Nightscout, Dexcom Share, LibreLink</td>
+        <td>Apache-2.0; last push Dec 2024</td>
+      </tr>
+      <tr>
+        <td><strong><a href="https://github.com/pachi81/GlucoDataHandler">GlucoDataHandler</a></strong></td>
+        <td class="mono">General Wear OS</td>
+        <td class="mono"><span class="pill warn">No — complications only, no full face</span></td>
+        <td>Nightscout, Dexcom Share, LibreLinkUp, xDrip+, AndroidAPS, Juggluco, Medtrum, Eversense</td>
+        <td>MIT; active, v2.3.1</td>
+      </tr>
+      <tr>
+        <td><strong>xDrip+ Wear module</strong></td>
+        <td class="mono"><span class="pill bad">No — device list predates Wear OS 3</span></td>
+        <td class="mono">Complication only, on third-party faces</td>
+        <td>Dexcom G5/G4+xBridge, Dexcom Share, Libre LimiTTer (direct BT collector)</td>
+        <td>Documentation-era Wear OS 1.x/2</td>
+      </tr>
+      <tr>
+        <td><strong>NightWear</strong></td>
+        <td class="mono">Wear OS 2.0</td>
+        <td class="mono">Standalone face + complication</td>
+        <td>Nightscout only</td>
+        <td class="mono"><span class="pill bad">Unmaintained since Jan 2023</span></td>
+      </tr>
+      <tr>
+        <td><strong>GlucoseWatchfaces</strong></td>
+        <td class="mono">Watchmaker/Pujie (not native Wear OS)</td>
+        <td class="mono">Via Tasker bridge, not native complication API</td>
+        <td>Juggluco, xDrip+</td>
+        <td class="mono"><span class="pill bad">Archived Nov 2025</span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>G-Watch Wear</strong> is the closest match to the brief on every axis that matters: it's a two-part phone-bridge + watch app built specifically for this hardware, already ships an Analog face with a customizable BG graph and third-party complication support — architecturally, this is the "graph + arrow + BG number on an analog dial" pattern in the reference screenshots. Its own docs note it's missing custom watch backgrounds and custom alarm sounds versus its Tizen predecessor, which is exactly the gap a Seiko-styled dial would fill.</p>
+</section>
+
+<section id="feasibility">
+  <span class="eyebrow">05 — Power & feasibility</span>
+  <h2>What the hardware will actually tolerate</h2>
+  <ul class="plain">
+    <li><strong>Ambient (always-on) mode</strong> updates only ~once/minute, must keep ≥85% of pixels unlit, and should show only essential data — a live redrawn trend graph is an interactive-mode feature; ambient mode should collapse to a static BG number + arrow, mirroring Medtronic's own minimal Apple Watch complications.</li>
+    <li><strong>Complication refresh</strong> is capped at 5-minute intervals by Google's own guidance either way — which happens to match a CGM's native ~5-minute reading cadence, so there's no real cost to this ceiling.</li>
+    <li><strong>Data Layer transmissions</strong> should carry only state changes, not continuous streaming; each transmission wakes the receiving device, so the phone-side companion app should push a new value only when the CGM source actually reports one.</li>
+    <li><strong>Memory budget</strong> under WFF is 10MB ambient / 100MB interactive — not directly binding for a classic Canvas face, but a reasonable design ceiling to hold yourself to for OLED burn-in and battery reasons regardless.</li>
+  </ul>
+</section>
+
+<section id="regulatory">
+  <span class="eyebrow">06 — Liability</span>
+  <h2>How the existing ecosystem positions itself</h2>
+  <p>Under EU MDR, software is judged by its <em>declared intended purpose</em>, not its technical behavior — this is exactly how Nightscout and xDrip+ avoid being treated as regulated medical devices, despite displaying real BG data. xDrip+'s own posture is blunt: <em>"No one should use xDrip for making medical (dosing) decisions. xDrip is not a medical app."</em></p>
+  <div class="callout note">Mirror that framing directly: ship an explicit, visible disclaimer that the face is informational/display-only, not validated for dosing decisions, and not affiliated with Medtronic — the same language the community projects you're building on top of already use.</div>
+</section>
+
+<section id="plan">
+  <span class="eyebrow">Recommended sequence</span>
+  <h2>Build plan</h2>
+
+  <div class="phase">
+    <div class="n">1</div>
+    <div>
+      <h3>Pick and wire the data source</h3>
+      <p>Stand up Nightscout (or point GlucoDataHandler / an xDrip+ CareLink Follower bridge at it) as the single upstream source. The watch project should only ever talk to this layer — never to Medtronic directly.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">2</div>
+    <div>
+      <h3>Fork G-Watch Wear as the base</h3>
+      <p>It already targets Galaxy Watch 4, already has the phone-bridge + watch app split, and already renders an analog face with a BG graph and complication provider. Building the Seiko dial becomes a reskin of its Analog face, not a new watch-face pipeline.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">3</div>
+    <div>
+      <h3>Reskin the dial</h3>
+      <p>Replace the existing analog rendering with the Seiko-chronograph treatment — sub-dials, gold accents, date window — keeping the BG number, trend arrow, and graph as the "extra complication" layered on top, the way the reference screenshots do it.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">4</div>
+    <div>
+      <h3>Register the complication source</h3>
+      <p>Expose current BG/trend via <code>ComplicationDataSourceService</code> at a ≥5-minute cadence, so the same data is available to other faces too — matching the simpler numeral-only style in the Medtronic Apple Watch reference for anyone who wants that instead.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">5</div>
+    <div>
+      <h3>Ship the disclaimer</h3>
+      <p>Non-medical, informational-only framing, no dosing guidance, not affiliated with Medtronic — before this touches anyone's wrist but your own.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p style="color: var(--ink-soft); font-size: 13px;">Research note: 15 claims below were independently triple-verified (3-vote adversarial check); the remainder came from the same primary sources (official Android Developers docs, project READMEs, GitHub PRs) but the verification pass was cut short by a session limit before every vote completed — they're included because the sourcing is primary, not because they were rubber-stamped.</p>
+  <ul class="src-list plain">
+    <li>Tidepool device support — <a href="https://www.tidepool.org/devices">tidepool.org/devices</a> — verified 3-0</li>
+    <li>xDrip Medtronic CareLink Follower PR — <a href="https://github.com/NightscoutFoundation/xDrip/pull/1649">github.com/NightscoutFoundation/xDrip #1649</a> — verified 3-0</li>
+    <li>xDripCareLinkFollower — <a href="https://github.com/benceszasz/xDripCareLinkFollower">github.com/benceszasz/xDripCareLinkFollower</a> — verified 3-0</li>
+    <li>Nightscout CareLink bridge docs — <a href="https://nightscout.github.io/uploader/xdripcarelink/">nightscout.github.io/uploader/xdripcarelink</a> — verified 3-0</li>
+    <li>Watch Face Format — <a href="https://developer.android.com/training/wearables/wff">developer.android.com/training/wearables/wff</a> — verified 3-0</li>
+    <li>Wear watchface AndroidX deprecation notice — <a href="https://developer.android.com/jetpack/androidx/releases/wear-watchface">developer.android.com/jetpack/androidx/releases/wear-watchface</a> — verified 3-0</li>
+    <li>Complication data source guide — <a href="https://android-developers.googleblog.com/2025/08/building-complication-data-sources-wear-os.html">android-developers.googleblog.com, Aug 2025</a> — verified 3-0</li>
+    <li>G-Watch Wear — <a href="https://github.com/trupici/G-Watch-Wear">github.com/trupici/G-Watch-Wear</a> — primary, sourcing not fully re-verified</li>
+    <li>GlucoDataHandler — <a href="https://github.com/pachi81/GlucoDataHandler">github.com/pachi81/GlucoDataHandler</a> — primary, sourcing not fully re-verified</li>
+    <li>NightWear — <a href="https://github.com/rahim/nightwear">github.com/rahim/nightwear</a> — primary, sourcing not fully re-verified</li>
+    <li>Wear OS ambient mode guidance — <a href="https://developer.android.com/training/wearables/always-on">developer.android.com/training/wearables/always-on</a> — primary, sourcing not fully re-verified</li>
+    <li>Wear OS Data Layer overview — <a href="https://developer.android.com/training/wearables/data/overview">developer.android.com/training/wearables/data/overview</a> — primary, sourcing not fully re-verified</li>
+    <li>Wear OS power guidelines — <a href="https://developer.android.com/training/wearables/apps/power">developer.android.com/training/wearables/apps/power</a> — primary, sourcing not fully re-verified</li>
+    <li>Nightscout / xDrip+ regulatory posture — <a href="https://en.wikipedia.org/wiki/Nightscout">en.wikipedia.org/wiki/Nightscout</a>, <a href="https://github.com/NightscoutFoundation/xDrip/discussions/2778">xDrip+ discussion #2778</a> — secondary/forum</li>
+  </ul>
+</footer>
+
+</div>
