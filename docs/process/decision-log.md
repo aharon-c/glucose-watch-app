@@ -6,6 +6,22 @@ Each entry: **what happened → what changed → why it matters going forward.**
 
 ---
 
+## 2026-07-06 — Both blocking open questions resolved on real hardware; CareLink Connect recommendation reversed
+
+**What happened:** the user checked the actual watch's software info (Galaxy Watch4 Classic, Wear OS 6.0 confirmed) and shared real phone screenshots showing the MiniMed Mobile app already posts a live, ongoing notification with glucose, trend, and IOB. The user also pushed back on the just-added CareLink Connect recommendation: requiring a second app on a second person's phone is a poor long-term solution for someone who'll eventually manage their own care.
+
+**What changed:** architecture flipped to Watch Face Format (confirmed available on Wear OS 6). Data-sourcing recommendation flipped again — from "official care-partner app on a parent's phone" back to "read the notification already on the wearer's own phone" via `NotificationListenerService`, with CareLink Connect demoted to an optional, separate, parent-facing safety net rather than part of the watch's data pipeline.
+
+**Why it matters:** the CareLink Connect recommendation was reasonable given what was known at the time (a real, sanctioned, purpose-built feature), but it optimized for "most officially sanctioned" over "simplest and most durable for the actual person using this long-term." A two-app, two-phone dependency is a real adoption/maintenance cost that's easy to miss when evaluating a data source purely on its legitimacy, without weighing who has to operate it and for how many years. Worth checking "who has to do what, ongoing, for this to keep working" as its own explicit criterion next time, not just "is this the official path."
+
+## 2026-07-06 — Data-sourcing recommendation replaced after resolving open questions #2/#5
+
+**What happened:** targeted follow-up research confirmed Medtronic ships an official, separate care-partner app (CareLink Connect) purpose-built for exactly this use case — a family member follows a patient's glucose remotely, no scraping involved — and separately confirmed there's no sanctioned third-party-controller interoperability pathway (ACE/iCGM) available for this pump.
+
+**What changed:** the plan's §2 recommendation flipped from "route through a community CareLink-scraping bridge, fall back to Nightscout/GlucoDataHandler" to "use the official CareLink Connect app as the primary source." The scraping bridges are now explicitly a fallback, not the default.
+
+**Why it matters:** the original plan's "best available option" was a reasonable read of what was known at the time, but it was a genuinely worse answer than what turned out to be available — a reminder that "unofficial community tooling" being the most-discussed option in search results doesn't mean it's actually the best one; official-but-less-documented paths are worth checking for explicitly, not just assumed absent.
+
 ## 2026-07-06 — Wear OS version assumed, not confirmed
 
 **What happened:** the feasibility plan built its whole architecture recommendation (§4) on Galaxy Watch 4's *launch* OS, Wear OS 3 — because that's what the device shipped with in 2021. The actual target watch is reportedly on One UI 8.0 / Wear OS 6.0, several major versions ahead.

@@ -20,6 +20,14 @@ Modern pump/CGM links (unlike the decade-old Medtronic 522/722 pumps the origina
 
 **Net:** this project reads glucose data at the app/cloud layer (official follow features if they exist, community follower bridges as fallback, local notification reading as another option) — never at the sensor radio layer.
 
+### Studying the protocol is still a reasonable thing to do — as a separate track
+
+The above is a scope boundary for the *production* data path, not a blanket "don't look at this." Protocol analysis (capturing BLE traffic via Android's Bluetooth HCI snoop log or a dedicated sniffer, examining GATT services/characteristics, understanding the pairing/bonding flow) is a legitimate, valuable security-research exercise in its own right, and could reasonably stand alone — separate from this project's actual deliverable — as its own documented piece of work.
+
+What changes the calculus for using it as the thing this project's watch face actually depends on: (1) if the pairing uses proper encryption — likely on a modern system — defeating that specifically triggers DMCA anti-circumvention concerns in a way passive observation doesn't; (2) a bug in a research writeup is a bad look, a bug in a display real people check for glucose trends is a different category of consequence; (3) if it's encrypted, meaningful protocol study likely requires extracting pairing keys, a substantially bigger undertaking than typical BLE traffic analysis.
+
+So: worth pursuing as its own thing if there's interest, just kept separate from — and not a dependency of — the family-facing watch face, which stays on the app/cloud-layer paths above regardless of how that research track goes.
+
 ## What the custom permission (`SECURE_LOCAL_BROADCAST`) actually means
 
 Found while inspecting the reference APK's manifest: it declares a custom permission, `com.medtronic.minimed.permission.SECURE_LOCAL_BROADCAST`.

@@ -1,19 +1,19 @@
 # Putting glucose on the wrist — feasibility & build plan
 
-Research brief for an analog, Seiko-styled Wear OS watch face on the Samsung Galaxy Watch 4 that surfaces CGM data, grounded in what `app-example` actually is, what the target watch's Wear OS version will and won't let you build (see §4 — this needs confirming on the actual hardware), and what the community has already shipped.
+Research brief for an analog, Seiko-styled Wear OS watch face on the Samsung Galaxy Watch 4 that surfaces CGM data, grounded in what `app-example` actually is, what the target watch's Wear OS version will and won't let you build, and what the community has already shipped.
 
-**Revision note (2026-07-06):** this plan was corrected after review — see [process/decision-log.md](../process/decision-log.md) for the full history of what changed and why.
+**Revision note (2026-07-06):** this plan was corrected twice after review — see [process/decision-log.md](../process/decision-log.md) for the full history of what changed and why. Both blocking open questions (Wear OS version, notification content) are now resolved on real hardware.
 
 ## Bottom line
 
-Feasible, but it's an integration project, not a from-scratch build — and the data-freshness question is still open (see §2). The right shape:
+Feasible, and now considerably more concrete: both facts the plan was hedging on are confirmed. The right shape:
 
 | | |
 |---|---|
-| **Data source** | GlucoDataHandler or Nightscout/xDrip+ — *not* Medtronic's app directly |
-| **Face architecture** | **Unresolved — see §4.** Depends on which Wear OS version the actual watch is running; the two paths (WFF vs. classic Canvas) are genuinely different builds |
+| **Data source** | Read the **wearer's own phone's existing MiniMed Mobile notification** (glucose + trend + IOB, confirmed live) via `NotificationListenerService` — no second app, no second person's phone (see §2) |
+| **Face architecture** | **Watch Face Format (WFF)** — the watch is confirmed on Wear OS 6.0, well past WFF's Wear OS 4+ minimum (see §4) |
 | **Closest prior art** | [G-Watch Wear](https://github.com/trupici/G-Watch-Wear) — study as reference/inspiration only; unmaintained, not a fork base (see §5) |
-| **Open risk** | Real-time data freshness is unconfirmed; Medtronic locks down local broadcast access by design (see §3); official real-time family-following feature may exist and change §2 entirely (see [open-questions.md](../research/open-questions.md)) |
+| **Open risk** | Exact notification field structure (parsed text vs. structured extras) not yet confirmed — an implementation detail, not a feasibility blocker (see open question #3) |
 
 ## 1. What `app-example` actually is
 
@@ -23,41 +23,40 @@ Inspected directly (manifest + bytecode strings, not assumed): it's the real **M
 
 ## 2. Getting glucose data off a Medtronic sensor legitimately
 
-No official, live, real-time API exists for Medtronic CGM data. Every practical path is either batch/USB or community-maintained and explicitly unofficial — and **none of them are confirmed to be near-real-time**.
+**Updated 2026-07-06, twice.** First pass: found Medtronic's official CareLink Connect care-partner app and recommended it over community scraping bridges. Second pass, after confirming what the patient's own phone already shows (§3): **the simplest and best answer was already sitting on the wearer's own phone** — no separate app or separate person needed at all.
 
 | Path | What it actually gives you | Status |
 |---|---|---|
-| **Tidepool** | Medtronic CGM data only arrives bundled inside a pump upload (630G/640G/670G etc.), via the desktop Tidepool Uploader — a USB/on-demand tool. Could be hours, days, or weeks stale depending on when the user last synced. | Official, but batch — not real-time |
-| **xDrip+/Nightscout "CareLink Follower"** | Logs into the CareLink Connect web portal on the user's behalf and scrapes glucose/treatment/pump data — same technique as Nightscout's older MMConnect module. Supports Guardian Connect explicitly. | Unofficial, fragile — freshness unconfirmed |
-| **xDrip+ "Companion App" mode** | Reads notifications posted by the official CareLink/Guardian app on the phone rather than polling the cloud. | Unofficial — see §3 for how this actually works |
-| **GlucoDataHandler** (recommended aggregator) | MIT-licensed, actively maintained (v2.3.1, 2,000+ commits). Aggregates Nightscout, Dexcom Share, LibreLinkUp, xDrip+, AndroidAPS, Juggluco as followers, can write into Health Connect. No direct Medtronic integration, but sits cleanly downstream of any of the above. | Active, well-scoped |
+| **Read the phone's own MiniMed Mobile notification** (recommended) | The wearer's existing phone — the one already carried for the pump/CGM system itself — posts a live, ongoing notification with glucose value, trend arrow, and active insulin (IOB), confirmed by direct observation (§3). A `NotificationListenerService`-based companion on that same phone reads it directly. No second app, no second person, no cloud dependency, no ToS exposure. | **Confirmed live on real hardware — simplest and most durable path** |
+| **CareLink™ Connect** (optional secondary view) | Medtronic's official care-partner app (`com.medtronic.diabetes.carepartner`) — a parent/guardian installs this on *their own separate* phone to independently follow the same data: glucose levels, graphs, trends, configurable high/low alerts (default delay: 0 min low, 10 min high). Genuinely useful as a parent's own peace-of-mind check, but requires a second app on a second phone — a real adoption cost, especially once the wearer manages their own care without a parent in the loop. Not part of the watch's own data pipeline. | Official, sanctioned — kept as an independent parallel option, not a dependency |
+| **Tidepool** | Medtronic CGM data only arrives bundled inside a pump upload (630G/640G/670G etc.), via the desktop Tidepool Uploader — a USB/on-demand tool. Could be hours, days, or weeks stale. | Official, but batch — not real-time, not relevant to a watch face |
+| **xDrip+/Nightscout "CareLink Follower"** | Logs into the CareLink Connect *web portal* on the user's behalf and scrapes glucose/treatment/pump data. Unofficial, fragile, no reason to take on this risk when the notification path works. | Fallback only, if the notification path (unexpectedly) doesn't pan out |
+| **GlucoDataHandler** | MIT-licensed, actively maintained. Aggregates Nightscout, Dexcom Share, LibreLinkUp, xDrip+, AndroidAPS, Juggluco as followers. No direct Medtronic integration. | Fallback only |
 
-**Correction from an earlier draft of this research:** the claim that CareLink-Follower latency is "under 10 minutes" was specifically checked and **refuted** during the research pass — it does not hold up. Medtronic has previously blocked this kind of automated access outright (breaking Nightscout's MMConnect module for Guardian Connect users), so realistic latency should be treated as **unknown and likely poor**, not assumed to be near the CGM's native ~5-minute reading cadence. This needs to be measured against a live account before the plan can promise anything about freshness.
+**Recommendation:** build the companion as a `NotificationListenerService` on the wearer's own phone, reading the MiniMed Mobile app's existing glucose notification directly, and relay parsed values to the watch via the Wearable Data Layer. This is the whole pipeline — one person, one phone, one watch — with no dependency on a parent's separate device or app. CareLink Connect remains worth setting up separately for a parent who wants their own independent view, but it's a parallel safety net, not part of this data path.
 
-**Recommendation:** if a CareLink Follower bridge is acceptable to you personally (aware of the ToS exposure and the freshness uncertainty), route its output into Nightscout or GlucoDataHandler as the single upstream source. The watch project should only ever talk to that layer, never to Medtronic directly.
+## 3. What does the phone actually show, and can a companion app read it?
 
-## 3. Can we just listen to what the app broadcasts locally?
+**RESOLVED.** Directly observed the MiniMed Mobile app's notification on the actual phone over time: it's a live, ongoing notification (not a one-off alert) showing current glucose value, trend arrow, and active insulin (IOB), updating as new readings arrive.
 
-Checked directly against the decoded manifest (the first pass missed this — Android's binary XML stores strings as UTF-16LE, which the default `strings` tool doesn't extract without the right flags).
+**Direct broadcast/intent listening is still blocked by design**, for the record: the app declares a custom permission, `com.medtronic.minimed.permission.SECURE_LOCAL_BROADCAST`, gating its own internal broadcasts — grantable only to apps signed with Medtronic's own certificate — plus non-exported receiver markers (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). None of that matters for the recommended path, since a posted notification is a different, OS-level mechanism entirely.
 
-**Direct broadcast/intent listening: blocked by design.** The app declares a custom permission, `com.medtronic.minimed.permission.SECURE_LOCAL_BROADCAST`, gating its own internal broadcasts — normally only grantable to apps signed with the same certificate as Medtronic's. It also shows markers for non-exported receivers (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, an Android 13+ requirement). A third-party app cannot register to receive whatever this app broadcasts internally.
+**The Notification Listener API is the mechanism to use.** Android lets a user grant any app "notification access" (`NotificationListenerService`), which can then read the *text and extras* of any notification any app posts, system-wide — no cooperation from Medtronic required, and it never touches their broadcast permission or the sensor's BLE/NFC protocol at all; it just reads what's already rendered on screen. This is almost certainly what xDrip+'s "Companion App mode" does under the hood for other CGM ecosystems.
 
-**A different mechanism might still work: Notification Listener API.** Separately from app-level broadcast permissions, Android lets a user grant any app "notification access" (`NotificationListenerService`), which can then read the *text and extras of any notification any app posts*, system-wide — no cooperation from the source app required, and it never touches Medtronic's broadcast permission or the sensor's BLE/NFC protocol. This is almost certainly what xDrip+'s "Companion App mode" (§2) actually does under the hood.
+**Remaining implementation detail, not a feasibility question:** whether the notification exposes glucose/trend/IOB as structured `Notification.Extras` fields (clean) or only as freeform display text requiring parsing (messier, more brittle across app updates). Worth checking with `NotificationListenerService.onNotificationPosted()` logging the raw `Notification` object early in implementation.
 
-**Open question, not yet confirmed:** whether the Minimed app posts a *persistent, glanceable numeric glucose notification* (the way Dexcom's and Libre's apps do) versus only *event-based alerts* (sensor warm-up, high/low, pairing status). The manifest strings found so far lean toward the latter — titles like `BC_MESSAGE_SENSOR_WARM_UP_STARTED` are alert-style, not a persistent status line. **Next step:** actually run the app and watch its notification tray/lock screen to settle this — it changes whether the notification-listener path is viable at all.
+## 4. Wear OS architecture — resolved
 
-## 4. Wear OS architecture — pending which OS version the watch actually runs
-
-**Correction:** the original draft of this plan assumed Galaxy Watch 4's *launch* OS (Wear OS 3, API 30) and built the whole architecture recommendation around that. The specific watch this is for is reportedly running **One UI 8.0 / Wear OS 6.0** — if that's accurate, the recommendation below flips. This is now tracked as open question #1 in [open-questions.md](../research/open-questions.md) and needs to be confirmed on the actual hardware (Settings → About watch → Software version) before committing to either path.
+**RESOLVED.** The original draft of this plan assumed Galaxy Watch 4's *launch* OS (Wear OS 3, API 30). Checked directly on the actual hardware: Galaxy Watch4 Classic (SM-R885F), One UI 8.0 Watch, **Wear OS 6.0** — well past WFF's minimum.
 
 | Approach | Needs | Fit for a custom analog + live graph face |
 |---|---|---|
-| **Watch Face Format (WFF)** — declarative XML, Google/Samsung's default recommendation | Wear OS 4 (API 33)+ | If the watch is actually on Wear OS 6, **this is the right path** — actively maintained, platform handles rendering/battery optimization for you |
-| **Classic `WatchFaceService`** (Kotlin, Canvas rendering) | Any Wear OS | Deprecated for new Google tooling investment, but fully functional — only needed if the watch turns out to still be capped at Wear OS 3 and can't run WFF |
-| **Complication APIs** | Any Wear OS | Explicitly carved out as *not* deprecated either way — this is how you expose glucose to other faces, or to your own, regardless of which path above applies |
+| **Watch Face Format (WFF)** — declarative XML, Google/Samsung's default recommendation | Wear OS 4 (API 33)+ | **Confirmed available and recommended** — actively maintained, platform handles rendering/battery optimization for you |
+| **Classic `WatchFaceService`** (Kotlin, Canvas rendering) | Any Wear OS | Not needed — deprecated for new tooling investment, only relevant if a device were capped at Wear OS 3, which this one isn't |
+| **Complication APIs** | Any Wear OS | Not deprecated regardless — this is how glucose gets exposed to other faces, or to this one |
 | **Wearable Data Layer** (`DataClient`/`MessageClient`) | Any Wear OS | Phone → watch relay; syncs over direct Bluetooth, falls back to Google's cloud relay when BT is down |
 
-**Once §1 of open-questions.md is resolved:** if WFF is available, build the dial declaratively in WFF's XML format (better battery behavior, less maintenance, the actively-supported path). If it's genuinely still Wear OS 3, fall back to classic Canvas `WatchFaceService`. Either way, separately register a `ComplicationDataSource` exposing current BG/trend so it's available to other faces too, matching how Medtronic's own Apple Watch app exposes plain-numeral complications.
+**Build the dial declaratively in Watch Face Format.** Separately register a `ComplicationDataSource` exposing current BG/trend so it's available to other faces too, matching how Medtronic's own Apple Watch app exposes plain-numeral complications.
 
 ## 5. Prior art
 
@@ -76,9 +75,9 @@ The `g-watch-reference` screenshots are almost certainly **G-Watch Wear** — us
 ## 6. Power & feasibility
 
 - **Ambient (always-on) mode** updates only ~once/minute, must keep ≥85% of pixels unlit, and should show only essential data — a live redrawn trend graph is an interactive-mode feature; ambient mode should collapse to a static BG number + arrow, mirroring Medtronic's own minimal Apple Watch complications.
-- **Complication refresh** is capped at 5-minute intervals by Google's own guidance — which happens to match a CGM's native ~5-minute reading cadence, so there's no real cost to this ceiling *if* the upstream data is actually that fresh (see §2's open question).
+- **Complication refresh** is capped at 5-minute intervals by Google's own guidance — which happens to match a CGM's native ~5-minute reading cadence, so there's no real cost to this ceiling given the notification path (§2) updates about that often anyway.
 - **Data Layer transmissions** should carry only state changes, not continuous streaming; each transmission wakes the receiving device.
-- **Memory budget** under WFF is 10MB ambient / 100MB interactive — not directly binding for a classic Canvas face, but a reasonable design ceiling regardless (OLED burn-in, battery).
+- **Memory budget** under WFF (now the confirmed target, §4) is a hard 10MB ambient / 100MB interactive — directly binding, not just a nice-to-have ceiling. Worth keeping the graph rendering simple (a handful of points, not a dense line chart) to stay well under it.
 
 ## 7. Liability
 
@@ -86,18 +85,25 @@ Under EU MDR, software is judged by its *declared intended purpose*, not its tec
 
 ## Recommended build sequence
 
-0. **Confirm the two facts everything else depends on.** (a) What Wear OS version the actual watch runs — decides §4's architecture. (b) Whether Medtronic offers an official real-time family-following feature — may replace §2's data path entirely. Both tracked in [open-questions.md](../research/open-questions.md); resolve before writing implementation code, not after.
-1. **Pick and wire the data source.** Stand up Nightscout (or point GlucoDataHandler / an xDrip+ CareLink Follower bridge at it) as the single upstream source, unless step 0(b) turns up something better. Measure actual end-to-end latency before promising anything about freshness.
-2. **Settle the notification-listener question.** Run the Minimed app for a day and check whether it posts a persistent numeric glucose notification. If yes, a `NotificationListenerService` companion may be a cleaner, lower-latency path than CareLink scraping — worth prototyping before committing to §2's cloud-polling route.
-3. **Build the face fresh**, against whichever architecture step 0(a) resolves to — WFF or classic Canvas — using G-Watch Wear's source and the [design concept](../design/watch-face-concept.html) as reference, not as a fork base.
-4. **Implement the dial.** The Seiko-chronograph-inspired analog face plus a digital companion face — see the design doc for both, including how the BG number, trend arrow, and graph sit on each.
+Both blocking facts are now confirmed — this can proceed toward implementation.
+
+1. **Build the phone-side companion.** A `NotificationListenerService` on the wearer's own phone, reading the MiniMed Mobile app's glucose notification (§2, §3). Start by logging the raw `Notification` object to nail down structured extras vs. text parsing before building anything else on top.
+2. **Build the face in Watch Face Format**, using G-Watch Wear's source and the [design concept](../design/watch-face-concept.html) as reference, not as a fork base (§4, §5).
+3. **Implement the dial.** The Seiko-chronograph-inspired analog face plus a digital companion face — see the design doc for both, including how the BG number, trend arrow, and graph sit on each.
+4. **Wire the phone → watch relay** via the Wearable Data Layer (`DataClient`/`MessageClient`), sending only state changes, not continuous polling.
 5. **Register the complication source.** Expose current BG/trend via `ComplicationDataSourceService` at a ≥5-minute cadence.
 6. **Ship the disclaimer.** Non-medical, informational-only framing, no dosing guidance, not affiliated with Medtronic.
+7. **Optional, separate:** set up CareLink Connect on a parent's own phone as an independent secondary view — not wired into the watch, just useful peace-of-mind redundancy.
 
 ## Sources
 
 Verification note: 15 claims below were independently triple-checked (3-vote adversarial verification pass); the remainder come from the same class of primary sources (official Android Developers docs, project READMEs, GitHub PRs) but that verification pass was cut short by a session limit before every vote completed. They're included because the sourcing is primary, not because they were rubber-stamped — treat anything not marked "verified 3-0" as a claim worth double-checking before it's load-bearing.
 
+- CareLink Connect (Google Play listing) — [play.google.com/.../com.medtronic.diabetes.carepartner](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner) — primary, web-search sourced, not adversarially re-verified
+- CareLink Connect App User Guide (PDF) — [medtronicdiabetes.com](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/CareLink-Connect-App-User-Guide.pdf) — primary, web-search sourced, not adversarially re-verified
+- Medtronic/Tidepool discontinuing pump interoperability — [Fierce Biotech](https://www.fiercebiotech.com/medtech/ada-medtronic-steps-toward-diabetes-interoperability-tidepool-collaboration) — secondary, web-search sourced
+- Tidepool: "the inside scoop on Third Party Control for ACE Pumps" — [tidepool.org/blog](https://www.tidepool.org/blog/the-inside-scoop-on-third-party-control-for-ace-pumps) — primary, web-search sourced
+- FDA clears MiniMed 780G for Abbott Instinct sensor integration, Sept 2025 — [news.medtronic.com](https://news.medtronic.com/2025-09-02-FDA-Clears-MiniMed-TM-780G-System-to-Enable-Integration-with-the-Instinct-Sensor,-Made-by-Abbott,-and-Approves-Use-in-Type-2-Diabetes) — primary, web-search sourced
 - Tidepool device support — [tidepool.org/devices](https://www.tidepool.org/devices) — verified 3-0
 - xDrip Medtronic CareLink Follower PR — [github.com/NightscoutFoundation/xDrip #1649](https://github.com/NightscoutFoundation/xDrip/pull/1649) — verified 3-0
 - xDripCareLinkFollower — [github.com/benceszasz/xDripCareLinkFollower](https://github.com/benceszasz/xDripCareLinkFollower) — verified 3-0
@@ -113,3 +119,4 @@ Verification note: 15 claims below were independently triple-checked (3-vote adv
 - Wear OS power guidelines — [developer.android.com/training/wearables/apps/power](https://developer.android.com/training/wearables/apps/power) — primary, not fully re-verified
 - Nightscout / xDrip+ regulatory posture — [en.wikipedia.org/wiki/Nightscout](https://en.wikipedia.org/wiki/Nightscout), [xDrip+ discussion #2778](https://github.com/NightscoutFoundation/xDrip/discussions/2778) — secondary/forum
 - Local APK inspection (manifest strings, package name, permissions, custom `SECURE_LOCAL_BROADCAST` permission) — performed directly against `app-example/app-release.apk` in this repo, 2026-07-06
+- Wear OS version and notification content — confirmed by direct observation on the actual target hardware (watch software-info screen; phone notification shade over time), 2026-07-06

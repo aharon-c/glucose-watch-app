@@ -2,45 +2,47 @@
 
 Things flagged during research that need real answers before they can be load-bearing in the plan. Ordered by how much they'd change the plan if the answer comes back differently.
 
+**Status at a glance:** #1, #2, #3, #5 resolved. #4 de-prioritized (no longer the primary path). #6 blocked on a working prototype.
+
 ## 1. What Wear OS version does the actual watch run — 3, or 6?
 
-**Why it matters:** the entire architecture recommendation in the [feasibility plan](../plans/2026-07-06-feasibility-plan.md) (§4, "Wear OS on a Wear OS 3 watch") is built on Galaxy Watch 4 shipping Wear OS 3 (API 30), which can't run Watch Face Format — so the plan recommends the classic, deprecated Canvas `WatchFaceService` API instead.
+**RESOLVED — Wear OS 6.0, confirmed directly on the hardware.** Device: Galaxy Watch4 Classic (SM-R885F), One UI 8.0 Watch, system version 16, security patch May 2026. Several major versions ahead of the 2021 launch OS (Wear OS 3).
 
-The target watch is reportedly running **One UI 8.0 / Wear OS 6.0** — several major versions ahead of what shipped in 2021. If that's accurate for the specific unit in question, **Watch Face Format is likely available**, and the recommended architecture should flip: WFF is the actively-maintained, Google/Samsung-recommended path, and building a new face on the deprecated Canvas API would be the wrong call.
-
-**How to resolve:** on the actual watch — Settings → About watch → Software version, and check the Wear OS version / API level directly (or via `adb shell getprop ro.build.version.sdk` if ADB debugging is enabled). Also worth checking whether WFF tooling in Android Studio reports the connected watch as a valid WFF target.
-
-**Status:** unresolved — plan currently hedges by presenting both paths, but should be firmed up before any real implementation work starts.
+**This flips the architecture recommendation.** Watch Face Format requires Wear OS 4 (API 33)+ — with Wear OS 6 confirmed, WFF is available and is now the primary recommended path (actively maintained, platform-handled rendering/battery optimization) rather than the deprecated classic Canvas `WatchFaceService` fallback. Plan §4 updated accordingly.
 
 ## 2. Does Medtronic offer an official real-time "Care Partner" following feature?
 
-**Why it matters:** the plan currently routes glucose data through either Tidepool (batch/USB, definitely not real-time) or community CareLink-scraping bridges (unofficial, fragile, freshness unconfirmed). Medtronic's newer connected-care ecosystem (the pump line associated with the reference app) may already include an **official real-time family/care-partner following feature** — the same category as Dexcom Follow or LibreLinkUp — that would be both more legitimate and likely fresher than anything in the current plan.
+**RESOLVED — yes, confirmed.** Medtronic ships a separate, official app for exactly this: **CareLink™ Connect** (`com.medtronic.diabetes.carepartner`, also `.carepartner.us` for the US store) — distinct from the patient-facing MiniMed Mobile app inspected earlier. A care partner installs this app on their *own* phone and can follow up to 5 people, viewing glucose levels/graphs/trends and receiving high/low alerts, as long as the patient's pump/CGM is syncing to Medtronic's CareLink servers via their own MiniMed Mobile app.
 
-**How to resolve:** check Medtronic's own current documentation/app store listing for a "CareLink Connect" or "Care Partner" companion app tied to the pump/CGM combination in use, and specifically whether it offers near-real-time remote viewing (not just clinician data export).
+Concrete details found: default alert delay is **0 minutes for lows, 10 minutes for highs/status messages** — implying reasonably fresh data when everything's connected, though Medtronic's own documentation is explicit that "CareLink Connect is not intended to replace the real-time display of insulin pump or CGM data on the primary display device," and some users report occasional delays. So: official, sanctioned, purpose-built for this exact use case (family remote monitoring) — but still positioned by Medtronic itself as a secondary view, not a guaranteed-real-time feed.
 
-**Status:** unresolved — flagged in [technical-notes.md](technical-notes.md) as a reason the CareLink-scraping path may not even be necessary.
+**Superseded by #3's finding, below.** CareLink Connect is a real, sanctioned, purpose-built official feature, and remains worth knowing about — but it requires a *second* app on a *second* person's phone, which is a real adoption cost, especially for someone who'll eventually manage this themselves rather than through a parent. Demoted from "primary data source" to "optional secondary view for a parent/guardian who wants their own independent check" — not part of the watch's own data pipeline. See §2 of the plan.
 
-## 3. Does the Medtronic app post a persistent, glanceable glucose notification?
+**Sources:** [CareLink Connect on Google Play](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner), [CareLink Connect App User Guide (PDF)](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/CareLink-Connect-App-User-Guide.pdf), [MiniMed 780G CareLink Connect setup](https://www.medtronicdiabetes.com/customer-support/minimed-780g-system-support/setting-up-carelink-connect-app).
 
-**Why it matters:** determines whether a `NotificationListenerService`-based companion (reading the notification tray, not the app's internal broadcasts) is viable — see [technical-notes.md](technical-notes.md) for why this sidesteps the `SECURE_LOCAL_BROADCAST` wall entirely. The manifest strings found so far lean toward "event/alert notifications only" (sensor warm-up, high/low, pairing), not a persistent status line, but this hasn't been confirmed by actually watching the notification tray.
+## 3. Does the (patient-facing) Medtronic app post a persistent, glanceable glucose notification?
 
-**How to resolve:** run the app for a full day on a real phone with a paired sensor and check the notification shade / lock screen for an always-present glucose reading, versus only occasional alerts.
+**RESOLVED — yes, confirmed directly on the phone.** The MiniMed Mobile app posts an ongoing notification showing the current glucose value, trend arrow, and active insulin (IOB), updating live rather than firing once as a discrete alert — confirmed by observing the actual notification shade over time, not just inferred from manifest strings (which had leaned the other way).
 
-**Status:** unresolved.
+**This is the better answer than #2.** Since this notification already lives on the wearer's own phone — the one they already carry for the pump/CGM system itself — a `NotificationListenerService`-based companion reading it directly needs no second app, no second person, and no dependency on a parent's phone being present or configured correctly. It's simpler, more self-contained, and holds up as the wearer grows older and manages their own care independently, which a two-app/two-phone setup doesn't. This is now the primary recommended data path (plan §2), with CareLink Connect (#2) kept only as an optional, separate, parent-facing view.
 
-## 4. What's the actual measured latency of the CareLink Follower path?
+**Still to confirm:** the exact structure of the notification (extras vs. parsed text), and whether `NotificationListenerService` can reliably extract the glucose/trend/IOB fields rather than just the raw display text — an implementation-time detail, not a feasibility blocker.
 
-**Why it matters:** the plan's earlier draft implied near-real-time freshness for this path; that specific claim was checked and refuted during research. "Periodic and unreliable" isn't a number — if this path ends up being used at all (pending #2 above), it needs an actual measured lag on a live account before anyone relies on it.
+## 4. What's the actual measured latency of the data path in use?
 
-**Status:** unresolved, blocked on having a live account to test against.
+**Mostly moot now.** This was about the unofficial CareLink Follower/Tidepool cloud paths, which are no longer the primary recommendation (#3). Reading a notification the phone already posted locally has no meaningful network latency of its own — whatever lag exists is however long the pump/sensor/app pipeline itself takes to update that notification, which is Medtronic's own problem to have solved well, not this project's. Only resurfaces if the notification path (#3) turns out not to work in practice and a fallback (CareLink Connect or a community bridge) gets used instead.
+
+**Status:** not currently load-bearing.
 
 ## 5. Is there a sanctioned interoperability pathway (iCGM / ACE) for this hardware?
 
-**Why it matters:** the FDA has a formal regulatory category for CGMs cleared as "integrated" (iCGM) and pumps cleared as "Alternate Controller Enabled" (ACE) specifically so third-party controllers can interoperate legitimately — this is the pathway Tidepool Loop uses with some Dexcom/pump combinations. If the sensor/pump combination in use is cleared under this framework, there may be a sanctioned path that's neither "official Medtronic app only" nor "reverse-engineer the radio protocol."
+**RESOLVED — no, not currently.** Medtronic and Tidepool jointly discontinued their planned Loop-interoperable pump partnership; there is no FDA-cleared "Alternate Controller Enabled" (ACE) clearance for the Medtronic 780G in the US, unlike Insulet and Tandem, which do have ACE Pump/iAGC clearances. Tidepool Loop itself was FDA-cleared in January 2023, but has no compatible ACE pump partner on the US market currently — meaning it can't be paired with this pump regardless.
 
-**How to resolve:** check FDA clearance documentation for the specific CGM/pump models in use, and whether Tidepool Loop or similar already supports them.
+Separately, as of September 2025 the FDA cleared the 780G to work with **Abbott's "Instinct" sensor** as an alternate CGM choice on the same Medtronic-controlled pump platform — but that's sensor-level interoperability (a second sensor option Medtronic itself supports), not controller-level (a third party's app/algorithm driving the system). It doesn't open a path for a third-party watch app to legitimately sit in the control loop.
 
-**Status:** unresolved, not yet researched at all.
+**Conclusion:** this avenue is closed for now. Reinforces #3's finding (reading the phone's own notification) as the most direct sanctioned integration point available — there's no third-party-controller pathway to reach for instead.
+
+**Sources:** [Medtronic/Tidepool discontinuing pump interoperability — Fierce Biotech](https://www.fiercebiotech.com/medtech/ada-medtronic-steps-toward-diabetes-interoperability-tidepool-collaboration), [Tidepool: "the inside scoop on Third Party Control for ACE Pumps"](https://www.tidepool.org/blog/the-inside-scoop-on-third-party-control-for-ace-pumps), [DiabetesWise device finder: Medtronic 780G vs. Tidepool Loop](https://www.diabeteswise.org/en/device-finder/compare/medtronic-780g/tidepool-loop), [FDA clears MiniMed 780G for Abbott Instinct sensor integration, Sept 2025](https://news.medtronic.com/2025-09-02-FDA-Clears-MiniMed-TM-780G-System-to-Enable-Integration-with-the-Instinct-Sensor,-Made-by-Abbott,-and-Approves-Use-in-Type-2-Diabetes).
 
 ## 6. Real-world power/battery measurement
 
